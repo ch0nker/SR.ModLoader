@@ -33,7 +33,7 @@ void LoadScripts(std::string type, lua_State* L, void* unk1) {
         std::string str_path = path.string();
         bool success = TLScript(str_path.c_str(), L, unk1);
         if(!success)
-            std::cout << "[!] Failed to load " << str_path << std::endl;
+            *loader << "[!] Failed to load " << str_path << std::endl;
     }
 }
 
@@ -87,7 +87,7 @@ void* __fastcall FindFileHook(void* unk, const char* filename,
             first_search->search_type = old_s_type;
             first_search->enabled = old_enabled;
 
-            std::cout << "[*] Applied loose file patch.\n";
+            *loader << "[*] Applied loose file patch.\n";
         }
         loose_loaded = true;
     }
@@ -118,25 +118,27 @@ const char* ModLoader::GetPattern(std::string name) {
 bool ModLoader::CreateHook(const char* name, void** original, void** detour, void** target) {
     const char* pattern = GetPattern(name);
     if(!pattern) {
-        std::cout << "[!] Failed to find pattern " << name << std::endl;
+        *loader << "[!] Failed to find pattern " << name << std::endl;
+        return false;
     }
+    
     uintptr_t ptr = (uintptr_t)PatternScan((void*)base, pattern);
     if(!ptr) {
-        std::cout << "[!] Failed to find " << name << std::endl;
+        *loader << "[!] Failed to find " << name << std::endl;
         return false;
     }
 
     *original = (void*)ptr;
 
     if(MH_CreateHook(reinterpret_cast<LPVOID>(*original), reinterpret_cast<LPVOID*>(detour), reinterpret_cast<LPVOID*>(target)) != MH_OK) {
-        std::cout << "[!] Failed to hook " << name << std::endl;
+        *loader << "[!] Failed to hook " << name << std::endl;
         return false;
     }
 
     if(MH_EnableHook(reinterpret_cast<LPVOID>(*original)) != MH_OK) {
-        std::cout << "[!] Failed to enable " << name << " hook\n";
+        *loader << "[!] Failed to enable " << name << " hook\n";
         return false;
-    } else std::cout << "[*] Hooked " << name << std::endl;
+    } else *loader << "[*] Hooked " << name << std::endl;
 
     return true;
 }

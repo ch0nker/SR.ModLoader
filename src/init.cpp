@@ -19,27 +19,24 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
                 break;
             }
 
-            std::cout << "[*] Initialized minhook.\n";
-
             static ModLoader mod_loader = ModLoader(base);
 
             if(!mod_loader.IdentifyGame()) {
-                std::cout << "[!] Failed to identify game.\n";
+                mod_loader << "[!] Failed to identify game.\n";
                 break;
             }
 
             if(!mod_loader.BuildFiles()) {
-                std::cout << "[!] Failed to build files\n";
+                mod_loader << "[!] Failed to build files\n";
                 break;
             }
 
             if(!mod_loader.InstallHooks()) {
-                std::cout << "[!] Failed to install hooks.\n";
+                mod_loader << "[!] Failed to install hooks.\n";
                 break;
             }
 
-            std::cout << "[*] ModLoader initialized." << std::endl;
-
+            mod_loader << "[*] ModLoader initialized.\n";
 
             break;
         }

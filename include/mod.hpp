@@ -10,6 +10,7 @@
 #include <unordered_map>
 
 #include "plugin.hpp"
+#include "logger.hpp"
 
 namespace fs = std::filesystem;
 
@@ -20,6 +21,7 @@ private:
     std::string     description;
     fs::path        directory;
     PluginMetadata* plugin = nullptr;
+    Logger          log;
 
     std::unordered_map<std::string, std::string>    files = {};
     std::unordered_map<std::string, fs::path>       directories = {};
@@ -27,11 +29,17 @@ private:
 
 public:
     Mod(std::string name = "Unknown",
-            std::string description = "No description given.",
-            std::string version = "1.0.0") :
-        name(name), version(version), description(description) {}
-    Mod(const Mod&) = default;
-    Mod& operator=(const Mod&) = default;
+        std::string description = "No description given.",
+        std::string version = "1.0.0")
+        : name(std::move(name)),
+          version(std::move(version)),
+          description(std::move(description)) {
+        if(this->name != "Unknown")
+            log.Open(this->name);
+    }
+
+    Mod(const Mod&) = delete;
+    Mod& operator=(const Mod&) = delete;
     Mod(Mod&&) = default;
     Mod& operator=(Mod&&) = default;
 
@@ -49,6 +57,7 @@ public:
 
     void SetName(std::string value) {
         name = value;
+        log.Open(value);
     }
 
     void SetDescription(std::string value) {
@@ -143,27 +152,27 @@ public:
         for(const auto& entry : fs::recursive_directory_iterator(plugins_dir)) {
             fs::path path = entry.path();
             if(path.extension().string() != ".dll") {
-                std::cout << "[*] Skipping " << path.extension() << std::endl;
+                log << "[*] Skipping " << path.extension() << std::endl;
                 continue;
             }
 
             HINSTANCE pluginDLL = LoadLibrary(path.string().c_str());
             if(!pluginDLL) {
-                std::cout << "[!] Failed to load " << path.string() << std::endl;
+                log << "[!] Failed to load " << path.string() << std::endl;
                 continue;
             }
 
             PluginMetadata* metadata = (PluginMetadata*)GetProcAddress(pluginDLL, "metadata");
             if(!metadata) {
-                std::cout << "[!] Plugin is missing a metadata struct.\n";
+                log << "[!] Plugin is missing a metadata struct.\n";
                 continue;
             }
             if(metadata->plugin_version != PLUGIN_VERSION) {
-                std::cout << "[!] " << pluginDLL << " version mismatch, please update.\n";
+                log << "[!] " << pluginDLL << " version mismatch, please update.\n";
                 continue;
             }
             if(!metadata->name) {
-                std::cout << "[!] " << pluginDLL << " is missing a name\n";
+                log << "[!] " << pluginDLL << " is missing a name\n";
                 continue;
             }
 

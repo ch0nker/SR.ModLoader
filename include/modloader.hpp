@@ -2,6 +2,7 @@
 
 #include "pattern.h"
 #include "mod.hpp"
+#include "logger.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -33,11 +34,14 @@ private:
         {"GetLocaleString", {SRTTR_get_locale_string, SRIV_get_locale_string}},
     };
 
+    Logger log;
 public:
     ModLoader(uintptr_t base) : base(base) {
         if(!fs::exists(mods_directory))
             fs::create_directory(mods_directory);
+        log.Open("ModLoader");
     }
+
 
     const char* GetPattern(std::string name);
     bool CreateHook(const char* name, void** original, void** detour, void** target);
@@ -56,4 +60,15 @@ public:
 
     std::string GetFile(std::string filename);
     std::vector<fs::path> GetLuaFiles(std::string name);
+
+    template <typename T>
+    ModLoader& operator<<(const T& value) {
+        log << value;
+        return *this;
+    }
+
+    ModLoader& operator<<(std::ostream& (*manip)(std::ostream&)) {
+        log << manip;
+        return *this;
+    }
 };

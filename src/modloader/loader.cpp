@@ -61,7 +61,7 @@ Mod ModLoader::ParseMod(fs::path path) {
     fs::path manifest_path = path / "manifest.xml";
 
     if(!fs::is_regular_file(manifest_path)) {
-        printf("[*] Failed to find manifest. Treating the root directory as a replace directory.");
+        *this << "[*] Failed to find manifest. Treating the root directory as a replace directory.";
         result.SetName(path.filename().string());
         result.SetDirectory("replace", path);
         goto finish;
@@ -70,8 +70,7 @@ Mod ModLoader::ParseMod(fs::path path) {
     {
         pugi::xml_parse_result success = doc.load_file(manifest_path.c_str());
         if(!success) {
-            printf("[!] Failed to load %s: %s (offset %td)\n",
-                    path.string().c_str(), success.description(), success.offset);
+            *this << "[!] Failed to load " << path.string().c_str() << ": " << success.description() << " (offset " << success.offset << ")\n";
             result.SetDirectory("replace", path);
             goto finish;
         }
