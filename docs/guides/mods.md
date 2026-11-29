@@ -1,5 +1,5 @@
 # Formatting Your Mod
-This guide will show you how to format your already existing mod to work the mod loader.
+This guide will show you how to format your already existing mod to work with the mod loader.
 
 ## Folder structure
 You can either make a folder with the contents of your mod or you can have a folder that uses a manifest file to enable plugins and lua files.
