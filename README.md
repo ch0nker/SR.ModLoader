@@ -7,7 +7,7 @@ A plugin and mod loader for some saints row games.
 
 ## Compatible Games
 - Saints Row The Third Remastered
-- Saints Row IV: Reelected
+- Saints Row IV: Re-elected
 
 ## Features
 - Compartmentalized Mods: Keep mods in seperate folders.
