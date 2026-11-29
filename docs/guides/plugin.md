@@ -18,7 +18,9 @@ Create a folder then add a `manifest.xml` file to it and insert the information 
 Remember that the name that you use in the xml is the name used in cross-communication.
 
 ## Setting up your environment
-Download the `plugin.hpp` header from the repo and put it in your include directory. If you know how to create a DLL skip to [Plugin Metadata](#plugin-metadata).
+Download the `plugin.hpp` header from the repo and put it in your include directory.
+<br><br>
+If you know how to create a DLL skip to [Plugin Metadata](#plugin-metadata).
 <br><br>
 For this guide I'll be using xmake, I'd recommend using it if you don't know how to create a DLL.
 <br><br>
