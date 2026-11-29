@@ -19,5 +19,5 @@ A plugin and mod loader for some saints row games.
 - [Creating a plugin DLL](docs/guides/plugin.md)
 
 ## Todo
-- [] Implement ImGui
-- [] Expose lua states to plugins
+- [ ] Implement ImGui
+- [ ] Expose lua states to plugins
