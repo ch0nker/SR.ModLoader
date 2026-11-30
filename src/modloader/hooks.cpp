@@ -6,7 +6,7 @@
 #include <lua.h>
 
 #include "modloader.hpp"
-#include "mem.h"
+#include "mem.hpp"
 #include "pattern.h"
 
 typedef void*(__fastcall* FindFile_t)(void*, const char* filename,
