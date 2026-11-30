@@ -72,7 +72,7 @@ int main() {
 extern "C" PluginMetadata __declspec(dllexport) metadata = {
     "Example Plugin", "0.0.1",
     main, nullptr,
-    nullptr, PLUGIN_VERSION
+    nullptr, PLUGIN_VERSION, nullptr
 };
 ```
 
@@ -98,7 +98,7 @@ int main();
 extern "C" PluginMetadata __declspec(dllexport) metadata = {
     "Example Plugin", "0.0.1",
     main, on_event,
-    nullptr, PLUGIN_VERSION
+    nullptr, PLUGIN_VERSION, nullptr
 };
 
 int main() {
