@@ -12,7 +12,40 @@
 #include <iostream>
 #include <string>
 
-ModLoader* _loader = nullptr;
+bool ModLoader::Init() {
+    log.Open("ModLoader"); 
+ 
+    if(!fs::exists(mods_directory))
+        fs::create_directory(mods_directory);
+
+    base = (uintptr_t)GetModuleHandle(NULL);
+    if(MH_Initialize() != MH_OK) {
+        log << "[!] Failed to initialize minhook.\n";
+        return false;
+    }
+
+    if(!IdentifyGame()) {
+        log << "[!] Failed to identify game.\n";
+        return false;
+    }
+
+    if(!BuildFiles()) {
+        log << "[!] Failed to build files\n";
+        return false;
+    }
+
+    if(!InstallHooks()) {
+        log << "[!] Failed to install hooks.\n";
+        return false;
+    }
+
+    log << "[*] ModLoader initialized.\n";
+    return true;
+}
+
+void ModLoader::SetBase(uintptr_t new_base) {
+    base = new_base;
+}
 
 std::string ModLoader::GetGame() {
     return game;
@@ -111,7 +144,7 @@ std::string ModLoader::GetFile(std::string filename) {
 }
 
 int CallFunction(std::string name, void* buf, size_t size) {
-    auto mods = _loader->GetMods();
+    auto mods = loader.GetMods();
     auto found_mod = mods.find(name);
     if(found_mod == mods.end())
         return EXIT_FAILURE;
@@ -162,7 +195,6 @@ const std::map<std::string, Mod*> ModLoader::GetMods() {
 }
 
 bool ModLoader::BuildFiles() {
-    _loader = this;
     ReadLoadOrder();
 
     std::ofstream order_file;

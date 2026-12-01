@@ -18,6 +18,10 @@ public:
         Open(name);
     }
 
+    void Clear() {
+        file.clear();
+    }
+
     void Open(const std::string& name) {
         if (file.is_open())
             file.close();

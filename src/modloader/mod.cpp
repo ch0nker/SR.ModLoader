@@ -16,6 +16,7 @@ void Mod::SetDirectory(fs::path path) {
 void Mod::SetName(std::string value) {
     name = value;
     log.Open(value);
+    log.Clear();
 }
 
 void Mod::SetDescription(std::string value) {
@@ -151,7 +152,7 @@ void Mod::LoadPlugin(call_func call_event) {
             auto start = chrono::high_resolution_clock::now();
             metadata->init();
             auto delta = chrono::duration_cast<chrono::milliseconds>(chrono::high_resolution_clock::now() - start);
-            log << "\tTook " << delta.count() << "ms to run.";
+            log << "\tTook " << delta.count() << "ms to run.\n";
         }
 
         free(metadata);

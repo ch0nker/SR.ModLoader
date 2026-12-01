@@ -24,16 +24,15 @@ typedef struct registered_search {
     uint8_t enabled;
 } registered_search;
 
-ModLoader* loader = NULL;
 uintptr_t game_base = 0;
 bool loose_loaded = false;
 
 void LoadScripts(std::string type, lua_State* L, void* unk1) {
-    for(const auto path : loader->GetLuaFiles(type)) {
+    for(const auto path : loader.GetLuaFiles(type)) {
         std::string str_path = path.string();
         bool success = TLScript(str_path.c_str(), L, unk1);
         if(!success)
-            *loader << "[!] Failed to load " << str_path << std::endl;
+            loader << "[!] Failed to load " << str_path << std::endl;
     }
 }
 
@@ -51,8 +50,8 @@ void* __fastcall FindFileHook(void* unk, const char* filename,
                              bool unk1, unsigned int media_type) {
 
     if(!loose_loaded) {
-        const char* search_registery = loader->GetPattern("SearchRegistery");
-        const char* search_register_count = loader->GetPattern("SearchRegisterCount");
+        const char* search_registery = loader.GetPattern("SearchRegistery");
+        const char* search_register_count = loader.GetPattern("SearchRegisterCount");
 
         registered_search* searches = ResolveRipAs<registered_search>(game_base, search_registery);
         int* searches_count_ptr = ResolveRipAs<int>(game_base, search_register_count, 0, 2, 6);
@@ -87,12 +86,12 @@ void* __fastcall FindFileHook(void* unk, const char* filename,
             first_search->search_type = old_s_type;
             first_search->enabled = old_enabled;
 
-            *loader << "[*] Applied loose file patch.\n";
+            loader << "[*] Applied loose file patch.\n";
         }
         loose_loaded = true;
     }
 
-    std::string mod_file = loader->GetFile(filename);
+    std::string mod_file = loader.GetFile(filename);
 
     if(mod_file == filename && !fs::is_regular_file(mod_file))
         return TFFile(unk, filename, unk1, media_type);
@@ -118,33 +117,32 @@ const char* ModLoader::GetPattern(std::string name) {
 bool ModLoader::CreateHook(const char* name, void** original, void** detour, void** target) {
     const char* pattern = GetPattern(name);
     if(!pattern) {
-        *loader << "[!] Failed to find pattern " << name << std::endl;
+        loader << "[!] Failed to find pattern " << name << std::endl;
         return false;
     }
     
     uintptr_t ptr = (uintptr_t)PatternScan((void*)base, pattern);
     if(!ptr) {
-        *loader << "[!] Failed to find " << name << std::endl;
+        loader << "[!] Failed to find " << name << std::endl;
         return false;
     }
 
     *original = (void*)ptr;
 
     if(MH_CreateHook(reinterpret_cast<LPVOID>(*original), reinterpret_cast<LPVOID*>(detour), reinterpret_cast<LPVOID*>(target)) != MH_OK) {
-        *loader << "[!] Failed to hook " << name << std::endl;
+        loader << "[!] Failed to hook " << name << std::endl;
         return false;
     }
 
     if(MH_EnableHook(reinterpret_cast<LPVOID>(*original)) != MH_OK) {
-        *loader << "[!] Failed to enable " << name << " hook\n";
+        loader << "[!] Failed to enable " << name << " hook\n";
         return false;
-    } else *loader << "[*] Hooked " << name << std::endl;
+    } else loader << "[*] Hooked " << name << std::endl;
 
     return true;
 }
 
 bool ModLoader::InstallHooks() {
-    loader = this;
     game_base = base;
 
     return CreateHook("FindFile", (void**)&OFFile, (void**)&FindFileHook, (void**)&TFFile) &&

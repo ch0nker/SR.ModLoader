@@ -1,15 +1,17 @@
 #pragma once
 
-#include "pattern.h"
 #include "mod.hpp"
+#include "pattern.h"
 #include "logger.hpp"
 
+#include <map>
+#include <tuple>
+#include <string>
+#include <vector>
 #include <cstdint>
 #include <filesystem>
-#include <map>
-#include <string>
-#include <tuple>
-#include <vector>
+
+#include <MinHook.h>
 
 namespace fs = std::filesystem;
 
@@ -23,7 +25,6 @@ private:
 
     std::map<fs::path, Mod> mods = {};
     std::map<std::string, Mod*> mod_names = {};
-
     std::map<std::string, std::string> files = {};
 
     std::map<std::string, std::tuple<const char*, const char*>> patterns = {
@@ -36,15 +37,14 @@ private:
 
     Logger log;
 public:
-    ModLoader(uintptr_t base) : base(base) {
-        if(!fs::exists(mods_directory))
-            fs::create_directory(mods_directory);
-        log.Open("ModLoader");
-    }
+    ModLoader() {};
 
+    bool Init();
 
     const char* GetPattern(std::string name);
     bool CreateHook(const char* name, void** original, void** detour, void** target);
+
+    void SetBase(uintptr_t new_base);
 
     bool InstallHooks();
     bool IdentifyGame();
@@ -72,3 +72,5 @@ public:
         return *this;
     }
 };
+
+inline ModLoader loader;
