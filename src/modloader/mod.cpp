@@ -16,7 +16,6 @@ void Mod::SetDirectory(fs::path path) {
 void Mod::SetName(std::string value) {
     name = value;
     log.Open(value);
-    log.Clear();
 }
 
 void Mod::SetDescription(std::string value) {
