@@ -18,17 +18,17 @@ public:
         Open(name);
     }
 
-    void Clear() {
-        file.clear();
-    }
-
     void Open(const std::string& name) {
         if (file.is_open())
             file.close();
 
+        fs::path log_path = log_directory / (name + ".log");
+
+        fs::remove(log_path);
+
         file.clear();
         fs::create_directories(log_directory);
-        file.open(log_directory / (name + ".log"), std::ios::app);
+        file.open(log_path, std::ios::app);
     }
 
     bool IsOpen() {
