@@ -15,8 +15,14 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserv
 
         DisableThreadLibraryCalls(hModule);
         CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
+            try {
                 loader.Init();
-                return 0;
+            } catch(const std::exception& e) {
+                loader << "[!] Exception in Init: " << e.what() << std::endl;
+            } catch(...) {
+                loader << "[!] Unknown exception in Init\n";
+            }
+            return 0;
         }, nullptr, 0, nullptr); 
     }
     return TRUE;
