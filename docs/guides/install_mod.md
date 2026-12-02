@@ -9,4 +9,5 @@ If you mod comes with a folder that contains a file with the name `manifest.xml`
 ## Loose Files
 If your mod comes with just loose files you'll have to create a new directory in the mods folder and put the loose files inside of it.
 ![mod_example](../assets/guide/mod_example.png)
+<br>
 (The example above uses my [diamond sword](https://www.nexusmods.com/saintsrow3remaster/mods/51) mod)
