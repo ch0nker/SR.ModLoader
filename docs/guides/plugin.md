@@ -19,7 +19,7 @@ Remember that the name that you use in the xml is the name used in cross-communi
 
 ## Setting up your environment
 If you want a console to view what you print set the `-debug` flag in your launch options.
-[!launch_options](../assets/guide/launch_options.png)
+![launch_options](../assets/guide/launch_options.png)
 <br><br>
 Download the `plugin.hpp` header from the [release page](https://github.com/ch0nker/SR.ModLoader/releases) and put it in your include directory.
 <br><br>
