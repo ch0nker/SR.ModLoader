@@ -2,8 +2,10 @@
 This guide will show you how to format your already existing mod to work with the mod loader.
 
 ## Folder structure
-You can either make a folder with the contents of your mod or you can have a folder that uses a manifest file to enable plugins and lua files.
+You can either create a folder with the contents of your mod in the root mods folder, or if you want to use lua and plugins you'll want to use a manifest file.
+<br><br>
 
+This directory tree is an example of how you can format your mod for a manifest file. But it's all customizable so do whatever you want just specify it in the manifest.
 ```
 mod
 ├── manifest.xml
