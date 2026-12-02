@@ -1,6 +1,9 @@
-#include "pugixml.hpp"
 #include "mod.hpp"
+#include "plugin.hpp"
+#include "pugixml.hpp"
 #include "modloader.hpp"
+
+#include "plugin/service.h"
 
 #include <cstdlib>
 #include <windows.h>
@@ -12,7 +15,53 @@
 #include <iostream>
 #include <string>
 
-ModLoader* _loader = nullptr;
+bool ModLoader::Init() {
+    log.Open("ModLoader"); 
+ 
+    if(!fs::exists(mods_directory))
+        fs::create_directory(mods_directory);
+
+    base = (uintptr_t)GetModuleHandle(NULL);
+    if(MH_Initialize() != MH_OK) {
+        log << "[!] Failed to initialize minhook.\n";
+        return false;
+    }
+
+    if(!IdentifyGame()) {
+        log << "[!] Failed to identify game.\n";
+        return false;
+    }
+    log << "[*] Identified game: " << game << std::endl;
+
+    if(!BuildFiles()) {
+        log << "[!] Failed to build files\n";
+        return false;
+    }
+
+    if(!InstallHooks()) {
+        log << "[!] Failed to install hooks.\n";
+        return false;
+    }
+
+    log << "[*] ModLoader initialized.\n";
+    return true;
+}
+
+void ModLoader::AddCallback(std::string name, void* callback) {
+    event_callbacks[name].emplace_back(callback);
+}
+
+const std::vector<void*> ModLoader::GetCallbacks(std::string name) {
+    auto found = event_callbacks.find(name);
+    if(found == event_callbacks.end())
+        return {};
+
+    return found->second;
+}
+
+void ModLoader::SetBase(uintptr_t new_base) {
+    base = new_base;
+}
 
 std::string ModLoader::GetGame() {
     return game;
@@ -61,7 +110,7 @@ Mod ModLoader::ParseMod(fs::path path) {
     fs::path manifest_path = path / "manifest.xml";
 
     if(!fs::is_regular_file(manifest_path)) {
-        *this << "[*] Failed to find manifest. Treating the root directory as a replace directory.";
+        *this << "[*] Failed to find manifest. Treating the root directory as a replace directory.\n";
         result.SetName(path.filename().string());
         result.SetDirectory("replace", path);
         goto finish;
@@ -110,8 +159,84 @@ std::string ModLoader::GetFile(std::string filename) {
     return it->second;
 }
 
-int CallFunction(std::string name, void* buf, size_t size) {
-    auto mods = _loader->GetMods();
+void ModLoader::AddModToLoadOrder(Mod& mod) { 
+    std::ofstream order_file;
+    order_file.open(load_order, std::ios::app);
+    order_file << mod.GetDirectory().string() << std::endl;
+}
+
+const std::map<std::string, Mod*> ModLoader::GetMods() {
+    return mod_names;
+}
+
+int CallFunction(const char* name, void* buf, size_t size);
+
+bool ModLoader::ReadLoadOrder() {
+    std::ifstream file(load_order);
+    if(!file)
+        return false;
+
+    std::string line;
+    while(std::getline(file, line)) {
+        fs::path mod_path(line);
+        if(mods.find(mod_path) != mods.end())
+            continue;
+
+        auto [it, inserted] = mods.try_emplace(mod_path, ParseMod(line));
+        Mod& mod = it->second;
+        mod_names[mod.GetName()] = &mod;
+
+        const auto& mod_files = mod.GetFiles();
+        for(const auto& [key, value] : mod_files)
+            files[key] = value;
+
+        mod.LoadPlugin(CallFunction, GetService);
+    }
+
+    log << "[*] Finished load order\n";
+
+    return true;
+}
+
+bool ModLoader::BuildFiles() {
+    ReadLoadOrder();
+
+    std::ofstream order_file;
+    order_file.open(load_order, std::ios::app);
+
+    for(fs::directory_entry entry : fs::directory_iterator(mods_directory)) {
+        if(!entry.is_directory())
+            continue;
+
+        fs::path path = entry.path();
+
+        auto found_mod = mods.find(path);
+        if(found_mod != mods.end())
+            continue;
+
+        auto [it, inserted] = mods.try_emplace(path, ParseMod(path));
+        Mod& mod = it->second;
+        mod_names[mod.GetName()] = &mod;
+
+        const auto& mod_files = mod.GetFiles();
+        for(const auto& [key, value] : mod_files)
+            files[key] = value;
+
+        mod.LoadPlugin(CallFunction, GetService);
+
+        if(!order_file.is_open())
+            continue;
+
+        order_file << mod.GetDirectory().string() << std::endl;
+    }
+
+    log << "[*] Finished building file list\n";
+
+    return true;
+}
+
+ int CallFunction(const char* name, void* buf, size_t size) {
+    auto mods = loader.GetMods();
     auto found_mod = mods.find(name);
     if(found_mod == mods.end())
         return EXIT_FAILURE;
@@ -130,69 +255,4 @@ int CallFunction(std::string name, void* buf, size_t size) {
     return plugin->on_event(buf, size);
 }
 
-bool ModLoader::ReadLoadOrder() {
-    std::ifstream file(load_order);
-    if(!file)
-        return false;
 
-    std::string line;
-    while(std::getline(file, line)) {
-        auto [it, inserted] = mods.try_emplace(fs::path(line), ParseMod(line));
-        Mod& mod = it->second;
-        mod_names[mod.GetName()] = &mod;
-
-        const auto& mod_files = mod.GetFiles();
-        for(const auto& [key, value] : mod_files)
-            files[key] = value;
-
-        mod.LoadPlugin(CallFunction);
-    }
-
-    return true;
-}
-
-void ModLoader::AddModToLoadOrder(Mod& mod) { 
-    std::ofstream order_file;
-    order_file.open(load_order, std::ios::app);
-    order_file << mod.GetDirectory().string() << std::endl;
-}
-
-const std::map<std::string, Mod*> ModLoader::GetMods() {
-    return mod_names;
-}
-
-bool ModLoader::BuildFiles() {
-    _loader = this;
-    ReadLoadOrder();
-
-    std::ofstream order_file;
-    order_file.open(load_order, std::ios::app);
-
-    for(fs::directory_entry entry : fs::directory_iterator(mods_directory)) {
-        if(entry.is_regular_file())
-            continue;
-
-        fs::path path = entry.path();
-
-        auto found_mod = mods.find(path);
-        if(found_mod != mods.end())
-            continue;
-
-        auto [it, inserted] = mods.try_emplace(path, ParseMod(path));
-        Mod& mod = it->second;
-        mod_names[mod.GetName()] = &mod;
-
-        const auto& mod_files = mod.GetFiles();
-        for(const auto& [key, value] : mod_files)
-            files[key] = value;
-
-        mod.LoadPlugin(CallFunction);
-
-        if(!order_file.is_open())
-            continue;
-
-        order_file << mod.GetDirectory().string() << std::endl;
-    }
-
-    return true;
-}

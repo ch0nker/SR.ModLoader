@@ -1,5 +1,6 @@
 #include "mod.hpp"
 #include "plugin.hpp"
+#include <algorithm>
 
 void Mod::SetLuaDirectory(std::string name, fs::path path) {
     lua_directories[name] = path;
@@ -67,9 +68,12 @@ std::vector<fs::path> Mod::GetLuaFiles(std::string name) {
 
     fs::path lua_directory = GetLuaDirectory(name);
 
+    log << "[*] Lua files:\n";
     for(const auto& entry : fs::recursive_directory_iterator(lua_directory))
-        if(entry.is_regular_file())
+        if(entry.is_regular_file()) {
             files.emplace_back(entry.path());
+            log << entry.path().string() << std::endl;
+        }
 
     return files;
 }
@@ -82,12 +86,13 @@ bool Mod::BuildFiles() {
     if(!fs::is_directory(content_directory))
         return false;
 
+    log << "[*] Files:\n";
     for(const auto& entry : fs::recursive_directory_iterator(content_directory)) {
         auto path = entry.path();
 
         if(!entry.is_regular_file())
             continue;
-
+        log << entry.path().string() << std::endl;
         files[entry.path().filename().string()] = entry.path().string();
     }
 
@@ -102,7 +107,7 @@ const char* Mod::FindFile(const char* filename) {
     return it->second.c_str();
 };
 
-void Mod::LoadPlugin(call_func call_event) {
+void Mod::LoadPlugin(call_func call_event, get_service_func get_service) {
     fs::path plugins_dir = GetDirectory("plugin");
     if(!fs::is_directory(plugins_dir))
         return;
@@ -123,38 +128,40 @@ void Mod::LoadPlugin(call_func call_event) {
 
         void* metadata_addr = (void*)GetProcAddress(pluginDLL, "metadata");
         if(!metadata_addr) {
-            log << "[!] Plugin is missing a metadata struct.\n";
+            log << "[!] " << path << "is missing a metadata struct.\n";
             FreeLibrary(pluginDLL);
             continue;
         }
 
-        PluginMetadata* metadata = new PluginMetadata {};
+        PluginMetadata metadata{};
         size_t major_size = GetMajorSize((PluginMetadata*)metadata_addr);
-        std::memcpy(metadata, metadata_addr, major_size); 
+        size_t copy_size = std::min(major_size, sizeof(PluginMetadata));
+        std::memcpy(&metadata, metadata_addr, copy_size);
+        std::memset(metadata_addr, 0, major_size);
 
-        if(!metadata->name) {
-            log << "[!] " << pluginDLL << " is missing a name\n";
+        if(!metadata.name) {
+            log << "[!] " << path << " is missing a name\n";
             FreeLibrary(pluginDLL);
             continue;
         }
 
-        plugin = metadata;
-        metadata->call_event = call_event;
+        metadata.call_event = call_event;
+        metadata.get_service = get_service;
 
-        std::memcpy(metadata_addr, metadata, major_size);
+        std::memcpy(metadata_addr, &metadata, copy_size);
+
+        plugin = reinterpret_cast<PluginMetadata*>(metadata_addr);
 
         log << "[*] Major size: " << major_size << std::endl;
         log << "[*] Plugin size: " << sizeof(PluginMetadata) << std::endl;
-        log << "[*] Plugin registered: " << metadata->name << std::endl;
+        log << "[*] Plugin registered: " << metadata.name << std::endl;
 
-        if(metadata->init) {
+        if(metadata.init) {
             auto start = chrono::high_resolution_clock::now();
-            metadata->init();
+            metadata.init();
             auto delta = chrono::duration_cast<chrono::milliseconds>(chrono::high_resolution_clock::now() - start);
-            log << "\tTook " << delta.count() << "ms to run.";
+            log << "\tTook " << delta.count() << "ms to run.\n";
         }
-
-        free(metadata);
 
         break;
     }

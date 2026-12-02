@@ -18,7 +18,10 @@ Create a folder then add a `manifest.xml` file to it and insert the information 
 Remember that the name that you use in the xml is the name used in cross-communication.
 
 ## Setting up your environment
-Download the `plugin.hpp` header from the repo and put it in your include directory.
+If you want a console to view what you print set the `-debug` flag in your launch options.
+![launch_options](../assets/guide/launch_options.png)
+<br><br>
+Download the `plugin.hpp` header from the [release page](https://github.com/ch0nker/SR.ModLoader/releases) and put it in your include directory.
 <br><br>
 If you know how to create a DLL skip to [Plugin Metadata](#plugin-metadata).
 <br><br>
@@ -54,6 +57,15 @@ target("PluginExample")
         add_cxxflags("-stdlib=libc++", {force = true})
         add_shflags("-static", "-stdlib=libc++", {force = true})
     end
+```
+Then recreate this folder tree so the xmake can actually build:
+```
+project
+├── xmake.lua
+├── src
+│   └── ... cpp files
+└── include
+    └── ... header files
 ```
 
 ## Plugin Metadata
@@ -106,3 +118,6 @@ int main() {
     return EXIT_SUCCESS;
 }
 ```
+
+## Packaging
+After you build your DLL you'll want to place it within the directory that your xml file declares as a plugin type.

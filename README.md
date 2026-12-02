@@ -15,9 +15,10 @@ A plugin and mod loader for some saints row games.
 - Lua Loader: Load custom vint and game scripts.
 
 ## Guides
+- [How to install a mod](docs/guides/install_mod.md)
 - [How to format a mod](docs/guides/mods.md)
 - [Creating a plugin DLL](docs/guides/plugin.md)
 
 ## Todo
 - [ ] Implement ImGui
-- [ ] Expose lua states to plugins
+- [x] Expose lua states to plugins. See [lua service](./docs/plugin/services/lua.md).

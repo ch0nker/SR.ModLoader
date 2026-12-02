@@ -68,5 +68,5 @@ public:
     bool BuildFiles();
     const char* FindFile(const char* filename);
 
-    void LoadPlugin(call_func call_event); 
+    void LoadPlugin(call_func call_event, get_service_func get_service); 
 };
