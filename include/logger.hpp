@@ -21,14 +21,14 @@ public:
     void Open(const std::string& name) {
         if (file.is_open())
             file.close();
-
+    
+        std::error_code ec;
+        fs::create_directories(log_directory, ec);
+    
         fs::path log_path = log_directory / (name + ".log");
-
-        fs::remove(log_path);
-
+    
         file.clear();
-        fs::create_directories(log_directory);
-        file.open(log_path, std::ios::app);
+        file.open(log_path, std::ios::out | std::ios::trunc);
     }
 
     bool IsOpen() {
@@ -38,11 +38,13 @@ public:
     template <typename T>
     Logger& operator<<(const T& value) {
         file << value;
+        file.flush();
         return *this;
     }
 
     Logger& operator<<(std::ostream& (*manip)(std::ostream&)) {
         file << manip;
+        file.flush();
         return *this;
     }
 };
