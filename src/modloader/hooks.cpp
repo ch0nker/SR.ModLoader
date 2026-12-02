@@ -8,6 +8,7 @@
 #include "modloader.hpp"
 #include "mem.hpp"
 #include "pattern.h"
+#include "plugin.hpp"
 
 typedef void*(__fastcall* FindFile_t)(void*, const char* filename,
                                     bool, unsigned int media_type);
@@ -18,6 +19,10 @@ typedef bool(__fastcall* LoadScript_t)(const char* filename, lua_State* L, void*
 LoadScript_t OLScript = nullptr;
 LoadScript_t TLScript = nullptr;
 
+typedef lua_State*(__fastcall* CreateLuaState_t)(const char* name, bool, void*, void*);
+CreateLuaState_t OCLState = nullptr;
+CreateLuaState_t TCLState = nullptr;
+
 typedef struct registered_search {
     int32_t search_type;
     int32_t media_type;
@@ -26,6 +31,31 @@ typedef struct registered_search {
 
 uintptr_t game_base = 0;
 bool loose_loaded = false;
+
+lua_State* CreateLuaStateHook(const char* name, bool unk1, void* unk2, void* unk3) {
+    lua_State* L = TCLState(name, unk1, unk2, unk3);
+    if(!L) {
+        loader << "[!] Failed to create lua state " << name << std::endl;
+        goto finish;
+    }
+
+    {
+        if(!strcmp(name, "game play"))
+            name = "game";
+
+        for(auto callback : loader.GetCallbacks(name)) {
+            create_state_callback func = reinterpret_cast<create_state_callback>(callback);
+
+            if(func)
+                func(L);
+        }
+    }
+
+    loader << "[*] Lua state \"" << name << "\" created.\n";
+
+finish:
+    return L;
+}
 
 void LoadScripts(std::string type, lua_State* L, void* unk1) {
     for(const auto path : loader.GetLuaFiles(type)) {
@@ -43,6 +73,7 @@ bool __fastcall LoadScriptHook(const char* filename, lua_State* L, void* unk1) {
         LoadScripts("game", L, unk1);
     else if(!strcmp(filename, "vdo_input_tracker.lua"))
         LoadScripts("interface", L, unk1);
+
     return result;
 }
 
@@ -55,6 +86,8 @@ void* __fastcall FindFileHook(void* unk, const char* filename,
 
         registered_search* searches = ResolveRipAs<registered_search>(game_base, search_registery);
         int* searches_count_ptr = ResolveRipAs<int>(game_base, search_register_count, 0, 2, 6);
+
+        loader << "[*] Search Registery: " << std::hex << searches << ", " << std::hex << searches_count_ptr << std::endl;
 
         int searches_count = *searches_count_ptr;
         
@@ -70,6 +103,8 @@ void* __fastcall FindFileHook(void* unk, const char* filename,
             hdd_search = search;
             break;
         }
+
+        loader << "[*] HDD Search:\n\tmedia: " << hdd_search->media_type << "\n\tsearch: " << hdd_search->search_type << std::endl;
 
         if(hdd_search) {
             if(hdd_search->search_type != 1)
@@ -93,7 +128,7 @@ void* __fastcall FindFileHook(void* unk, const char* filename,
 
     std::string mod_file = loader.GetFile(filename);
 
-    if(mod_file == filename && !fs::is_regular_file(mod_file))
+    if(mod_file == filename)
         return TFFile(unk, filename, unk1, media_type);
 
     return TFFile(unk, mod_file.c_str(), unk1, 0);
@@ -146,6 +181,6 @@ bool ModLoader::InstallHooks() {
     game_base = base;
 
     return CreateHook("FindFile", (void**)&OFFile, (void**)&FindFileHook, (void**)&TFFile) &&
+        CreateHook("CreateLuaState", (void**)&OCLState, (void**)&CreateLuaStateHook, (void**)&TCLState) &&
         CreateHook("LoadScript", (void**)&OLScript, (void**)&LoadScriptHook, (void**)&TLScript);
-        //CreateHook("LoadGameScript", (void**)&OGSLoad, (void**)&GameScriptLoadHook, (void**)&TGSLoad);
 }
