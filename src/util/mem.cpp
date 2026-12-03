@@ -1,4 +1,4 @@
-#include "mem.h"
+#include "mem.hpp"
 #include "pattern.h"
 
 uintptr_t ResolveRip(uintptr_t base, const char* pattern,
