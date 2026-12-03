@@ -1,6 +1,11 @@
 #include "mod.hpp"
 #include "plugin.hpp"
-#include <algorithm>
+
+template<class T>
+const T& min_func(const T& a, const T& b)
+{
+    return (b < a) ? b : a;
+}
 
 void Mod::SetLuaDirectory(std::string name, fs::path path) {
     lua_directories[name] = path;
@@ -119,7 +124,8 @@ void Mod::LoadPlugin(call_func call_event, get_service_func get_service) {
             continue;
         }
 
-        HINSTANCE pluginDLL = LoadLibrary(path.string().c_str());
+        const char* plugin_path = path.string().c_str();
+        HINSTANCE pluginDLL = LoadLibraryA(plugin_path);
         if(!pluginDLL) {
             log << "[!] Failed to load " << path.string() << std::endl;
             FreeLibrary(pluginDLL);
@@ -135,7 +141,8 @@ void Mod::LoadPlugin(call_func call_event, get_service_func get_service) {
 
         PluginMetadata metadata{};
         size_t major_size = GetMajorSize((PluginMetadata*)metadata_addr);
-        size_t copy_size = std::min(major_size, sizeof(PluginMetadata));
+        size_t target_size = sizeof(PluginMetadata);
+        size_t copy_size = min_func(major_size, target_size);
         std::memcpy(&metadata, metadata_addr, copy_size);
         std::memset(metadata_addr, 0, major_size);
 
@@ -153,7 +160,7 @@ void Mod::LoadPlugin(call_func call_event, get_service_func get_service) {
         plugin = reinterpret_cast<PluginMetadata*>(metadata_addr);
 
         log << "[*] Major size: " << major_size << std::endl;
-        log << "[*] Plugin size: " << sizeof(PluginMetadata) << std::endl;
+        log << "[*] Plugin size: " << target_size << std::endl;
         log << "[*] Plugin registered: " << metadata.name << std::endl;
 
         if(metadata.init) {
