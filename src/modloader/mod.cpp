@@ -163,6 +163,8 @@ bool Mod::TryLoadPlugin(fs::path path, call_func call_event, get_service_func ge
             auto start = chrono::high_resolution_clock::now();
             try {
                 candidate->init();
+                auto delta = chrono::duration_cast<chrono::milliseconds>(chrono::high_resolution_clock::now() - start);
+                log << "\tTook " << delta.count() << "ms to run\n";
             } catch(const std::exception& e) {
                 log << "[!] Init exception: " << e.what() << std::endl;
                 return false;
@@ -170,8 +172,6 @@ bool Mod::TryLoadPlugin(fs::path path, call_func call_event, get_service_func ge
                 log << "[!] Unknown init exception.\n";
                 return false;
             }
-            auto delta = chrono::duration_cast<chrono::milliseconds>(chrono::high_resolution_clock::now() - start);
-            log << "\tTook " << delta.count() << "ms to run\n";
         }
 
         plugin = candidate;
@@ -193,7 +193,7 @@ void Mod::LoadPlugin(call_func call_event, get_service_func get_service) {
     std::error_code err_code;
     fs::recursive_directory_iterator iter(plugins_dir, err_code), end;
     for(; !err_code && iter != end; iter.increment(err_code))
-        if(!TryLoadPlugin(iter->path(), call_event, get_service))
+        if(TryLoadPlugin(iter->path(), call_event, get_service))
             break;
 
     if(err_code)
