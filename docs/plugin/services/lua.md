@@ -20,7 +20,7 @@ This function adds a callback that'll run when a new state is created.
 ### Arguments
 | Type | Name | Description |
 | ---- | ---- | ----------- |
-| std::string | name | The state that you want your callback to be called on the creation of. |
+| const char\* | name | The state that you want your callback to be called on the creation of. |
 | int(\*)(void\* state) | callback | The callback you want to be ran. |
 
 ### States
