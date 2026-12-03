@@ -1,5 +1,7 @@
 #include "mod.hpp"
 #include "plugin.hpp"
+#include <exception>
+#include <filesystem>
 
 template<class T>
 const T& min_func(const T& a, const T& b)
@@ -112,64 +114,88 @@ const char* Mod::FindFile(const char* filename) {
     return it->second.c_str();
 };
 
+bool Mod::TryLoadPlugin(fs::path path, call_func call_event, get_service_func get_service) {
+    try {
+        if(!fs::is_regular_file(path))
+            return false;
+
+        if(path.extension() != ".dll") {
+            log << "[*] Skipping " << path << std::endl;
+            return false;
+        }
+
+        ModulePtr dll(LoadLibraryW(path.c_str()));
+        if(!dll) {
+            log << "[!] Failed to load " << path << ": " << GetLastError() << std::endl;
+            return false;
+        }
+
+        void* addr = (void*)GetProcAddress(dll.get(), "metadata");
+        if(!addr)
+            addr = (void*)GetProcAddress(dll.get(), "plugin");
+        if(!addr) {
+            log << "[!] " << path << " is missing a metadata/plugin struct.\n";
+            return false;
+        }
+
+        Plugin* candidate = reinterpret_cast<Plugin*>(addr);
+
+        size_t major_size = GetMajorSize(candidate);
+        size_t copy_size = min_func(major_size, sizeof(Plugin));
+
+        Plugin tmp {};
+        std::memcpy(&tmp, candidate, copy_size);
+
+        if(!tmp.name) {
+            log << "[!] " << path << " is missing a name\n";
+            return false;
+        }
+
+        tmp.call_event = call_event;
+        tmp.get_service = get_service;
+
+        std::memset(candidate, 0, major_size);
+        std::memcpy(candidate, &tmp, copy_size);
+
+        log << "[*] Plugin registered: " << candidate->name << std::endl;
+
+        if(candidate->init) {
+            auto start = chrono::high_resolution_clock::now();
+            try {
+                candidate->init();
+            } catch(const std::exception& e) {
+                log << "[!] Init exception: " << e.what() << std::endl;
+                return false;
+            } catch(...) {
+                log << "[!] Unknown init exception.\n";
+                return false;
+            }
+            auto delta = chrono::duration_cast<chrono::milliseconds>(chrono::high_resolution_clock::now() - start);
+            log << "\tTook " << delta.count() << "ms to run\n";
+        }
+
+        plugin = candidate;
+        plugin_module = dll.release();
+        return true;
+    } catch(const std::exception& e) {
+        log << "[!] Plugin exception: " << e.what() << std::endl;
+    } catch(...) {
+        log << "[!] Unknown plugin exception.\n";
+    }
+    return false;
+}
+
 void Mod::LoadPlugin(call_func call_event, get_service_func get_service) {
     fs::path plugins_dir = GetDirectory("plugin");
     if(!fs::is_directory(plugins_dir))
         return;
 
-    for(const auto& entry : fs::recursive_directory_iterator(plugins_dir)) {
-        fs::path path = entry.path();
-        if(path.extension().string() != ".dll") {
-            log << "[*] Skipping " << path.extension() << std::endl;
-            continue;
-        }
+    std::error_code err_code;
+    fs::recursive_directory_iterator iter(plugins_dir, err_code), end;
+    for(; !err_code && iter != end; iter.increment(err_code))
+        if(!TryLoadPlugin(iter->path(), call_event, get_service))
+            break;
 
-        const char* plugin_path = path.string().c_str();
-        HINSTANCE pluginDLL = LoadLibraryA(plugin_path);
-        if(!pluginDLL) {
-            log << "[!] Failed to load " << path.string() << std::endl;
-            FreeLibrary(pluginDLL);
-            continue;
-        }
-
-        void* metadata_addr = (void*)GetProcAddress(pluginDLL, "metadata");
-        if(!metadata_addr) {
-            log << "[!] " << path << "is missing a metadata struct.\n";
-            FreeLibrary(pluginDLL);
-            continue;
-        }
-
-        PluginMetadata metadata{};
-        size_t major_size = GetMajorSize((PluginMetadata*)metadata_addr);
-        size_t target_size = sizeof(PluginMetadata);
-        size_t copy_size = min_func(major_size, target_size);
-        std::memcpy(&metadata, metadata_addr, copy_size);
-        std::memset(metadata_addr, 0, major_size);
-
-        if(!metadata.name) {
-            log << "[!] " << path << " is missing a name\n";
-            FreeLibrary(pluginDLL);
-            continue;
-        }
-
-        metadata.call_event = call_event;
-        metadata.get_service = get_service;
-
-        std::memcpy(metadata_addr, &metadata, copy_size);
-
-        plugin = reinterpret_cast<PluginMetadata*>(metadata_addr);
-
-        log << "[*] Major size: " << major_size << std::endl;
-        log << "[*] Plugin size: " << target_size << std::endl;
-        log << "[*] Plugin registered: " << metadata.name << std::endl;
-
-        if(metadata.init) {
-            auto start = chrono::high_resolution_clock::now();
-            metadata.init();
-            auto delta = chrono::duration_cast<chrono::milliseconds>(chrono::high_resolution_clock::now() - start);
-            log << "\tTook " << delta.count() << "ms to run.\n";
-        }
-
-        break;
-    }
+    if(err_code)
+        log << "[!] Directory iteration exception: " << err_code.message() << std::endl; 
 }

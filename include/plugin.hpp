@@ -33,6 +33,8 @@ typedef struct {
     get_service_func get_service;
 } PluginMetadata;
 
+using Plugin = PluginMetadata;
+
 inline int GetPluginVersion(PluginMetadata* self) {
     return *(int*)(reinterpret_cast<uintptr_t>(self) + offsetof(PluginMetadata, plugin_version));
 }

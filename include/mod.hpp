@@ -16,14 +16,20 @@
 namespace fs = std::filesystem;
 namespace chrono = std::chrono;
 
+struct ModuleDeleter {
+    void operator()(HMODULE m) const { if(m) FreeLibrary(m); }
+};
+using ModulePtr = std::unique_ptr<std::remove_pointer_t<HMODULE>, ModuleDeleter>;
+
 class Mod {
 private:
-    std::string     name;
-    std::string     version;
-    std::string     description;
-    fs::path        directory;
-    PluginMetadata* plugin = nullptr;
-    Logger          log;
+    std::string name;
+    std::string version;
+    std::string description;
+    fs::path    directory;
+    Plugin*     plugin = nullptr;
+    HMODULE     plugin_module = nullptr;
+    Logger      log;
 
     std::unordered_map<std::string, std::string>    files = {};
     std::unordered_map<std::string, fs::path>       directories = {};
@@ -68,5 +74,6 @@ public:
     bool BuildFiles();
     const char* FindFile(const char* filename);
 
+    bool TryLoadPlugin(fs::path path, call_func call_event, get_service_func get_service);
     void LoadPlugin(call_func call_event, get_service_func get_service); 
 };
