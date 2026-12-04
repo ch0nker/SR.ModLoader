@@ -1,5 +1,5 @@
 # How to install a mod
-In order to install a mod first find the mods folder in the game's root directory.
+In order to install a mod first find the mods folder in the game's root directory. If it doesn't exist either create one or run the game once so the loader can create it.
 ![mod_directory](../assets/guide/mod_directory.png)
 
 ## Compatible Mod
