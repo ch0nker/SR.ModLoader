@@ -3,7 +3,7 @@ In order to install a mod first find the mods folder in the game's root director
 ![mod_directory](../assets/guide/mod_directory.png)
 
 ## Compatible Mod
-If you mod comes with a folder that contains a file with the name `manifest.xml` drop the folder into the mods directory.
+If your mod comes with a folder that contains a file with the name `manifest.xml` drop the folder into the mods directory.
 ![compat_mod_example](../assets/guide/compat_mod_example.png)
 
 ## Loose Files
